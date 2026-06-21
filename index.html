@@ -31,6 +31,14 @@
         ::-webkit-scrollbar-thumb:hover {
             background: #4b5563;
         }
+        /* 呼吸红点效果 */
+        @keyframes blink-red {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.3; transform: scale(0.9); }
+        }
+        .rec-active {
+            animation: blink-red 1.2s infinite ease-in-out;
+        }
     </style>
 </head>
 <body class="bg-gray-950 text-gray-100 min-h-screen flex flex-col font-sans selection:bg-emerald-500 selection:text-black">
@@ -39,7 +47,7 @@
     <header class="border-b border-gray-800 bg-gray-900/80 backdrop-blur sticky top-0 z-50 px-4 py-3 flex flex-wrap items-center justify-between gap-4">
         <div class="flex items-center gap-3">
             <div class="p-2 bg-emerald-500/10 text-emerald-400 rounded-lg">
-                <i data-lucide="cpu" class="w-6 h-6 animate-pulse"></i>
+                <i data-lucide="cpu" class="w-6 h-6"></i>
             </div>
             <div>
                 <h1 class="font-bold text-lg leading-tight tracking-wider bg-gradient-to-r from-emerald-400 to-cyan-400 bg-clip-text text-transparent">
@@ -49,7 +57,7 @@
             </div>
         </div>
 
-        <div class="flex items-center gap-4">
+        <div class="flex items-center gap-3">
             <!-- 蓝牙状态指示器 -->
             <div class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-gray-950 border border-gray-800 text-xs">
                 <span id="connectionDot" class="w-2.5 h-2.5 rounded-full bg-red-500"></span>
@@ -57,7 +65,7 @@
             </div>
 
             <!-- 连接/断开按钮 -->
-            <button id="btnConnect" class="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-black font-semibold rounded-lg transition-all shadow-lg shadow-emerald-950/20 active:scale-95">
+            <button id="btnConnect" class="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-black font-semibold rounded-lg transition-all shadow-lg active:scale-95">
                 <i data-lucide="bluetooth" class="w-4 h-4"></i>
                 <span>扫描设备</span>
             </button>
@@ -76,21 +84,40 @@
             
             <!-- 数据记录控制面板 -->
             <div class="bg-gray-900 border border-gray-800 rounded-xl p-5 flex flex-col gap-4 shadow-xl">
-                <h2 class="text-sm font-semibold tracking-wider text-gray-400 flex items-center gap-2 uppercase">
-                    <i data-lucide="save" class="w-4 h-4"></i>数据采集与记录
-                </h2>
+                <div class="flex justify-between items-center">
+                    <h2 class="text-sm font-semibold tracking-wider text-gray-400 flex items-center gap-2 uppercase">
+                        <i data-lucide="disc" class="w-4 h-4"></i>数据采集控制
+                    </h2>
+                    <div id="recIndicator" class="hidden flex items-center gap-1 px-2 py-0.5 rounded bg-red-500/10 border border-red-500/30 text-[10px] text-red-400 font-mono font-bold">
+                        <span class="w-2 h-2 rounded-full bg-red-500 rec-active"></span>
+                        <span>REC</span>
+                    </div>
+                </div>
+
+                <!-- 命名与路径配置提示 -->
+                <div class="flex flex-col gap-1.5">
+                    <label class="text-[11px] text-gray-500 font-medium">配置当前录制文件名</label>
+                    <div class="flex gap-2">
+                        <input id="txtFileName" type="text" value="ADC_采集数据" class="flex-1 px-3 py-1.5 bg-gray-950 border border-gray-850 rounded text-xs text-white font-mono focus:border-emerald-500 focus:ring-0 outline-none">
+                    </div>
+                    <div class="flex items-center gap-1 text-[10px] text-gray-500">
+                        <i data-lucide="info" class="w-3.5 h-3.5"></i>
+                        <span>提示：文件将永久保存在下方本地库中</span>
+                    </div>
+                </div>
                 
-                <div class="grid grid-cols-2 gap-3">
-                    <button id="btnStartRecord" disabled class="flex flex-col items-center justify-center p-3 rounded-lg bg-gray-950 hover:bg-emerald-500/10 border border-gray-800 hover:border-emerald-500/30 text-gray-500 hover:text-emerald-400 transition-all disabled:opacity-40 disabled:pointer-events-none gap-1">
-                        <i data-lucide="play-circle" class="w-6 h-6"></i>
-                        <span class="text-xs font-semibold">开始记录</span>
+                <div class="grid grid-cols-2 gap-3 mt-1">
+                    <button id="btnStartRecord" disabled class="flex flex-col items-center justify-center p-3 rounded-lg bg-gray-950 hover:bg-emerald-500/10 border border-gray-850 hover:border-emerald-500/30 text-gray-500 hover:text-emerald-400 transition-all disabled:opacity-40 disabled:pointer-events-none gap-1">
+                        <i data-lucide="circle-play" class="w-6 h-6"></i>
+                        <span class="text-xs font-semibold">开始录制</span>
                     </button>
-                    <button id="btnStopRecord" disabled class="flex flex-col items-center justify-center p-3 rounded-lg bg-gray-950 hover:bg-red-500/10 border border-gray-800 hover:border-red-500/30 text-gray-500 hover:text-red-400 transition-all disabled:opacity-40 disabled:pointer-events-none gap-1">
-                        <i data-lucide="stop-circle" class="w-6 h-6"></i>
-                        <span class="text-xs font-semibold">停止记录</span>
+                    <button id="btnStopRecord" disabled class="flex flex-col items-center justify-center p-3 rounded-lg bg-gray-950 hover:bg-red-500/10 border border-gray-850 hover:border-red-500/30 text-gray-500 hover:text-red-400 transition-all disabled:opacity-40 disabled:pointer-events-none gap-1">
+                        <i data-lucide="circle-stop" class="w-6 h-6"></i>
+                        <span class="text-xs font-semibold">停止录制</span>
                     </button>
                 </div>
 
+                <!-- 实时指标卡片 -->
                 <div class="bg-gray-950 border border-gray-850 rounded-lg p-3 flex flex-col gap-2 font-mono text-xs">
                     <div class="flex justify-between">
                         <span class="text-gray-500">已记样本数:</span>
@@ -100,21 +127,19 @@
                         <span class="text-gray-500">记录总时长:</span>
                         <span id="recordDuration" class="text-white font-bold">0.0s</span>
                     </div>
+                    <div class="flex justify-between">
+                        <span class="text-gray-500">估算文件大小:</span>
+                        <span id="recordSize" class="text-white font-bold">0 KB</span>
+                    </div>
                 </div>
-
-                <button id="btnExport" disabled class="w-full flex items-center justify-center gap-2 py-2.5 bg-gray-800 hover:bg-gray-700 text-white font-semibold rounded-lg transition-all disabled:opacity-40 disabled:pointer-events-none">
-                    <i data-lucide="download" class="w-4 h-4"></i>
-                    <span>导出 CSV 数据文件</span>
-                </button>
             </div>
 
             <!-- 显示控制 -->
-            <div class="bg-gray-900 border border-gray-800 rounded-xl p-5 flex flex-col gap-4 shadow-xl flex-1">
+            <div class="bg-gray-900 border border-gray-800 rounded-xl p-5 flex flex-col gap-4 shadow-xl">
                 <div class="flex justify-between items-center">
                     <h2 class="text-sm font-semibold tracking-wider text-gray-400 flex items-center gap-2 uppercase">
                         <i data-lucide="sliders" class="w-4 h-4"></i>通道控制
                     </h2>
-                    <!-- 全选/全不选 -->
                     <div class="flex gap-2">
                         <button id="btnSelectAll" class="text-[10px] text-emerald-400 hover:underline">全选</button>
                         <span class="text-gray-700 text-[10px]">|</span>
@@ -129,13 +154,13 @@
                 </div>
 
                 <!-- 10通道多选开关 -->
-                <div id="channelSwitches" class="flex flex-col gap-2 overflow-y-auto max-h-[300px] pr-1">
+                <div id="channelSwitches" class="flex flex-col gap-1.5 overflow-y-auto max-h-[220px] pr-1">
                     <!-- 通道开关会被JS动态生成 -->
                 </div>
             </div>
         </section>
 
-        <!-- 右侧：波形区与数值 -->
+        <!-- 右侧：波形区、数值与本地库 -->
         <section class="lg:col-span-3 flex flex-col gap-6">
             
             <!-- 示波器 Canvas 容器 -->
@@ -146,7 +171,7 @@
                 </div>
                 
                 <!-- Canvas 波形画布 -->
-                <div class="relative bg-gray-950 rounded-lg border border-gray-850 overflow-hidden min-h-[400px] flex-1">
+                <div class="relative bg-gray-950 rounded-lg border border-gray-850 overflow-hidden h-[360px] flex-1">
                     <canvas id="waveformCanvas" class="absolute inset-0 w-full h-full"></canvas>
                 </div>
 
@@ -156,17 +181,67 @@
                 </div>
             </div>
 
-            <!-- 下方：数值实时显示 -->
+            <!-- 中间：数值实时显示 -->
             <div class="bg-gray-900 border border-gray-800 rounded-xl p-5 shadow-xl">
                 <h2 class="text-sm font-semibold tracking-wider text-gray-400 flex items-center gap-2 uppercase mb-4">
-                    <i data-lucide="table" class="w-4 h-4"></i>通道实时采集数值
+                    <i data-lucide="table-properties" class="w-4 h-4"></i>通道实时数值
                 </h2>
                 <div id="numericDisplay" class="grid grid-cols-2 sm:grid-cols-5 gap-3">
                     <!-- 通道数值卡片会被JS动态生成 -->
                 </div>
             </div>
+
+            <!-- 底栏：App 本地文件库（IndexedDB 实现） -->
+            <div class="bg-gray-900 border border-gray-800 rounded-xl p-5 shadow-xl">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-sm font-semibold tracking-wider text-gray-400 flex items-center gap-2 uppercase">
+                        <i data-lucide="folder-heart" class="w-4 h-4 text-emerald-400"></i>本地文件库 (永久保存在手机沙盒)
+                    </h2>
+                    <span id="dbCapacityInfo" class="text-[10px] text-gray-500 font-mono">存储正常</span>
+                </div>
+
+                <div class="bg-gray-950 rounded-lg border border-gray-850 overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse text-xs font-mono">
+                            <thead>
+                                <tr class="border-b border-gray-850 bg-gray-900 text-gray-400">
+                                    <th class="p-3">录制文件名</th>
+                                    <th class="p-3">录制日期</th>
+                                    <th class="p-3">时长/样本数</th>
+                                    <th class="p-3 text-right">文件大小</th>
+                                    <th class="p-3 text-center">操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="fileLibraryList">
+                                <!-- 录制文件会被JS加载并显示在这里 -->
+                                <tr id="noFileRow">
+                                    <td colspan="5" class="p-8 text-center text-gray-600">
+                                        <i data-lucide="folder-open" class="w-8 h-8 mx-auto mb-2 opacity-30"></i>
+                                        <span>本地库空空如也，赶紧开启蓝牙连接录制第一份数据吧！</span>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
         </section>
     </main>
+
+    <!-- 自定义高反馈弹出模态框 (代替原生的 confirm/alert 警告，提供极佳视觉感) -->
+    <div id="modalConfirm" class="fixed inset-0 z-[100] hidden items-center justify-center p-4 bg-black/80 backdrop-blur-sm transition-all">
+        <div class="bg-gray-900 border border-gray-800 rounded-xl p-6 max-w-md w-full shadow-2xl flex flex-col gap-4">
+            <div class="flex items-center gap-3 text-red-400">
+                <i data-lucide="triangle-alert" class="w-6 h-6"></i>
+                <h3 class="font-bold text-base text-white">确认删除该录制文件？</h3>
+            </div>
+            <p id="modalConfirmText" class="text-xs text-gray-400 font-mono">此操作将永久删除保存在手机本地沙盒中的数据包，且不可找回。</p>
+            <div class="flex justify-end gap-3 mt-2">
+                <button id="btnModalCancel" class="px-4 py-2 rounded bg-gray-800 text-xs font-semibold hover:bg-gray-750 transition-all text-gray-300">取消</button>
+                <button id="btnModalConfirm" class="px-4 py-2 rounded bg-red-600 text-xs font-semibold hover:bg-red-500 transition-all text-white">确认永久删除</button>
+            </div>
+        </div>
+    </div>
 
     <!-- 全局轻量通知组件 -->
     <div id="toast" class="fixed bottom-6 right-6 transform translate-y-20 opacity-0 bg-gray-900 border border-emerald-500/30 text-emerald-400 px-4 py-3 rounded-lg shadow-2xl transition-all duration-300 z-[100] flex items-center gap-2">
@@ -185,7 +260,7 @@
         const NUM_CHANNELS = 10;
         const PLOT_WINDOW_SIZE = 500; // 图表显示的历史点数 (50Hz下约等于10秒滚动)
 
-        // 通道颜色方案，霓虹发光色系
+        // 通道颜色方案
         const CHANNEL_COLORS = [
             "#34d399", "#38bdf8", "#fbbf24", "#f43f5e", "#a855f7",
             "#22d3ee", "#f472b6", "#fb7185", "#fb923c", "#c084fc"
@@ -198,8 +273,8 @@
         let bleCharacteristic = null;
         let isConnected = false;
         
-        // 核心缓冲区数据结构（经典解耦设计：只管接收）
-        const allRecords = []; // 存入手机内存的绝对保真完整数组
+        // 核心临时缓冲区（只在开始录像后追加内容）
+        const currentRecordingData = []; 
         let isRecording = false;
         let recordingStartTime = 0;
 
@@ -207,11 +282,141 @@
         const displayQueue = [];
 
         // UI 状态
-        const channelActive = Array(NUM_CHANNELS).fill(true); // 通道是否启用绘制
-        let drawMode = "stack"; // "stack" (分屏堆叠) 或 "overlay" (同屏合并)
+        const channelActive = Array(NUM_CHANNELS).fill(true); 
+        let drawMode = "stack"; 
 
         // ==========================================
-        // 3. UI 界面动态生成与初始化
+        // 3. IndexedDB 本地文件存储引擎初始化 (极简封装)
+        // ==========================================
+        const DB_NAME = "ADC_DataLogger_Database";
+        const STORE_NAME = "RecordingsStore";
+        let db = null;
+
+        function initIndexedDB() {
+            return new Promise((resolve, reject) => {
+                const request = indexedDB.open(DB_NAME, 1);
+                
+                request.onupgradeneeded = (event) => {
+                    const database = event.target.result;
+                    if (!database.objectStoreNames.contains(STORE_NAME)) {
+                        database.createObjectStore(STORE_NAME, { keyPath: "id", autoIncrement: true });
+                    }
+                };
+
+                request.onsuccess = (event) => {
+                    db = event.target.result;
+                    loadLibraryList(); // 加载本地文件库显示
+                    resolve(db);
+                };
+
+                request.onerror = (event) => {
+                    console.error("IndexedDB 打开失败:", event.target.error);
+                    reject(event.target.error);
+                };
+            });
+        }
+
+        // 存储录制成功的数据包
+        function saveRecordingToLocalDB(filename, duration, pointsCount, rawData) {
+            return new Promise((resolve, reject) => {
+                if (!db) return reject("数据库未就绪");
+                
+                const transaction = db.transaction([STORE_NAME], "readwrite");
+                const store = transaction.objectStore(transaction.objectStoreNames[0]);
+                
+                const record = {
+                    filename: filename || "未命名记录",
+                    date: new Date().toLocaleString(),
+                    duration: duration,
+                    pointsCount: pointsCount,
+                    data: rawData // 完整的采样数组
+                };
+                
+                const request = store.add(record);
+                
+                request.onsuccess = () => {
+                    loadLibraryList(); // 刷新界面列表
+                    resolve();
+                };
+                
+                request.onerror = () => reject(request.error);
+            });
+        }
+
+        // 删除记录
+        function deleteRecordingFromDB(id) {
+            return new Promise((resolve, reject) => {
+                if (!db) return reject("数据库未就绪");
+                const transaction = db.transaction([STORE_NAME], "readwrite");
+                const store = transaction.objectStore(transaction.objectStoreNames[0]);
+                const request = store.delete(id);
+                request.onsuccess = () => {
+                    loadLibraryList();
+                    resolve();
+                };
+                request.onerror = () => reject(request.error);
+            });
+        }
+
+        // 加载全部本地历史
+        function loadLibraryList() {
+            if (!db) return;
+            const transaction = db.transaction([STORE_NAME], "readonly");
+            const store = transaction.objectStore(transaction.objectStoreNames[0]);
+            const request = store.getAll();
+            
+            request.onsuccess = (event) => {
+                const records = event.target.result;
+                const tbody = document.getElementById("fileLibraryList");
+                const noFileRow = document.getElementById("noFileRow");
+                
+                // 保留“无文件”行或将其隐藏
+                tbody.innerHTML = "";
+                
+                if (records.length === 0) {
+                    tbody.appendChild(noFileRow);
+                    noFileRow.classList.remove("hidden");
+                    lucide.createIcons();
+                    return;
+                }
+                
+                noFileRow.classList.add("hidden");
+                
+                records.forEach((rec) => {
+                    // 估算文件字节：1行首部约 150B，每个点约 60B
+                    const bytes = 150 + rec.pointsCount * 55;
+                    const sizeText = bytes > 1024 * 1024 
+                        ? (bytes / (1024 * 1024)).toFixed(2) + " MB" 
+                        : (bytes / 1024).toFixed(1) + " KB";
+
+                    const tr = document.createElement("tr");
+                    tr.className = "border-b border-gray-850 hover:bg-gray-900/40 transition-all text-gray-300 font-mono";
+                    tr.innerHTML = `
+                        <td class="p-3 font-semibold text-emerald-400 truncate max-w-[150px]" title="${rec.filename}">${rec.filename}</td>
+                        <td class="p-3 text-gray-500 text-[11px]">${rec.date}</td>
+                        <td class="p-3">
+                            <span class="text-white">${rec.duration}s</span>
+                            <span class="text-gray-600 text-[10px] block">${rec.pointsCount} 点 (10CH)</span>
+                        </td>
+                        <td class="p-3 text-right text-gray-400 font-bold">${sizeText}</td>
+                        <td class="p-3 text-center flex items-center justify-center gap-2">
+                            <button onclick="downloadCSVDirectly(${rec.id})" class="flex items-center gap-1 px-2.5 py-1.5 bg-emerald-500/10 hover:bg-emerald-500 text-emerald-400 hover:text-black rounded transition-all text-[11px]" title="导出到手机文件管理器">
+                                <i data-lucide="download" class="w-3.5 h-3.5"></i> 导出 CSV
+                            </button>
+                            <button onclick="triggerDeleteModal(${rec.id})" class="p-1.5 bg-red-600/10 hover:bg-red-600 text-red-400 hover:text-white rounded transition-all" title="从本地库中彻底抹除">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+                
+                lucide.createIcons();
+            };
+        }
+
+        // ==========================================
+        // 4. UI 界面动态生成与初始化
         // ==========================================
         const channelSwitchesContainer = document.getElementById("channelSwitches");
         const numericDisplayContainer = document.getElementById("numericDisplay");
@@ -220,7 +425,7 @@
         for (let i = 0; i < NUM_CHANNELS; i++) {
             // 开关
             const switchEl = document.createElement("div");
-            switchEl.className = "flex items-center justify-between p-2 rounded-lg bg-gray-950 border border-gray-850 hover:border-gray-800 transition-all text-xs";
+            switchEl.className = "flex items-center justify-between p-2 rounded bg-gray-950 border border-gray-850 hover:border-gray-800 transition-all text-xs";
             switchEl.innerHTML = `
                 <div class="flex items-center gap-2">
                     <span class="w-2.5 h-2.5 rounded-full" style="background-color: ${CHANNEL_COLORS[i]}"></span>
@@ -237,14 +442,14 @@
 
             // 数值卡片
             const cardEl = document.createElement("div");
-            cardEl.className = "p-3 rounded-lg bg-gray-950 border border-gray-850 flex flex-col justify-between font-mono";
+            cardEl.className = "p-3 rounded bg-gray-950 border border-gray-850 flex flex-col justify-between font-mono";
             cardEl.innerHTML = `
                 <div class="flex items-center justify-between text-[10px] text-gray-500">
                     <span>CH ${i+1}</span>
                     <span class="w-1.5 h-1.5 rounded-full" style="background-color: ${CHANNEL_COLORS[i]}"></span>
                 </div>
                 <div class="text-right mt-1">
-                    <span id="val-ch-${i}" class="text-lg font-bold text-gray-300">0</span>
+                    <span id="val-ch-${i}" class="text-base font-bold text-gray-300">0</span>
                     <span class="text-[9px] text-gray-600 block">LSB</span>
                 </div>
             `;
@@ -252,7 +457,7 @@
         }
 
         // ==========================================
-        // 4. 通用辅助功能 (Toast 通知)
+        // 5. 通用辅助功能 (Toast 通知 & 极光确认框)
         // ==========================================
         function showToast(msg) {
             const toast = document.getElementById("toast");
@@ -264,8 +469,31 @@
             }, 3000);
         }
 
+        let pendingDeleteId = null;
+        function triggerDeleteModal(id) {
+            pendingDeleteId = id;
+            const modal = document.getElementById("modalConfirm");
+            modal.classList.remove("hidden");
+            modal.classList.add("flex");
+        }
+
+        document.getElementById("btnModalCancel").addEventListener("click", () => {
+            const modal = document.getElementById("modalConfirm");
+            modal.classList.remove("flex");
+            modal.classList.add("hidden");
+            pendingDeleteId = null;
+        });
+
+        document.getElementById("btnModalConfirm").addEventListener("click", async () => {
+            if (pendingDeleteId !== null) {
+                await deleteRecordingFromDB(pendingDeleteId);
+                showToast("文件已从本地沙盒数据库中被永久抹除。");
+                document.getElementById("btnModalCancel").click();
+            }
+        });
+
         // ==========================================
-        // 5. 网页蓝牙 (Web Bluetooth) 数据解析与订阅
+        // 6. 网页蓝牙 (Web Bluetooth) 数据连接与订阅
         // ==========================================
         const btnConnect = document.getElementById("btnConnect");
         const btnDisconnect = document.getElementById("btnDisconnect");
@@ -274,28 +502,24 @@
             try {
                 showToast("正在寻找蓝牙信号...");
                 
-                // 1. 请求蓝牙设备权限，匹配广播名称
                 bleDevice = await navigator.bluetooth.requestDevice({
                     filters: [{ name: "ADC-DataLogger" }],
                     optionalServices: [BLE_SERVICE_UUID]
                 });
 
-                showToast("正在建立 GATT 连接...");
+                showToast("连接成功，正在进行数据握手...");
                 const server = await bleDevice.gatt.connect();
-
-                showToast("连接核心测量通道...");
                 const service = await server.getPrimaryService(BLE_SERVICE_UUID);
                 bleCharacteristic = await service.getCharacteristic(BLE_CHARACTERISTIC_UUID);
 
-                // 2. 注册特征值通知
+                // 注册特征值通知
                 await bleCharacteristic.startNotifications();
                 bleCharacteristic.addEventListener("characteristicvaluechanged", handleBLEDataReceived);
 
-                // 3. 更新界面状态
                 setConnectionState(true);
-                showToast("数据双向链路打通，开始同步采集！");
+                showToast("高精度采样信道已成功接入！");
 
-                // 监听意外断开连接
+                // 监听设备因距离远或其他原因意外断连
                 bleDevice.addEventListener('gattserverdisconnected', onDeviceDisconnected);
 
             } catch (error) {
@@ -312,7 +536,7 @@
 
         function onDeviceDisconnected() {
             setConnectionState(false);
-            showToast("蓝牙已断开！");
+            showToast("检测到设备断开，停止当前会话");
         }
 
         function setConnectionState(connected) {
@@ -334,18 +558,20 @@
                 
                 document.getElementById("btnStartRecord").setAttribute("disabled", "true");
                 document.getElementById("btnStopRecord").setAttribute("disabled", "true");
-                isRecording = false;
+                
+                if (isRecording) {
+                    document.getElementById("btnStopRecord").click();
+                }
             }
         }
 
         // ==========================================
-        // 6. 核心数据解析算法 (24字节/采样 * 5 = 120字节大包)
+        // 7. 核心二进制解析算法 (24字节/采样 * 5 = 120字节大包)
         // ==========================================
         function handleBLEDataReceived(event) {
-            const view = event.target.value; // 这是一块 120 字节的数据视图 (DataView)
+            const view = event.target.value; 
             
             if (view.byteLength !== 120) {
-                console.warn(`收到非法包大小：${view.byteLength} 字节`);
                 return;
             }
 
@@ -364,7 +590,7 @@
                     channels.push(adcValue);
                 }
 
-                // --- 生产者逻辑：极其快速地塞入本地大数组与滚动数组 ---
+                // 组装单个完整采样点对象
                 const dataPoint = {
                     time: timestampUs,
                     channels: channels
@@ -376,13 +602,13 @@
                     displayQueue.shift();
                 }
 
-                // 只有在点下“开始记录”按钮时，才写入绝对保真的导出数据库
+                // 只有在点击“开始录制”后，数据才静默追加至高速临时缓存
                 if (isRecording) {
-                    allRecords.push(dataPoint);
+                    currentRecordingData.push(dataPoint);
                 }
             }
 
-            // 更新实时数值看板 (直接取最底层最新第 4 个样本刷新，视觉不抖动)
+            // 更新实时数值卡片 (取最新的一个点进行界面渲染)
             const latestData = displayQueue[displayQueue.length - 1];
             if (latestData) {
                 for (let i = 0; i < NUM_CHANNELS; i++) {
@@ -392,16 +618,15 @@
         }
 
         // ==========================================
-        // 7. 高性能 Canvas 波形绘图引擎 (解耦渲染)
+        // 8. 高性能 Canvas 波形绘图引擎 (解耦绘制)
         // ==========================================
         const canvas = document.getElementById("waveformCanvas");
-        const ctx = canvas.getContext("2d", { alpha: false }); // 禁用透明层可以极大提升硬件加速画图速率
+        const ctx = canvas.getContext("2d", { alpha: false }); // 性能优化核心：禁用不必要的 Alpha 通道
 
         let fps = 0;
         let lastFpsUpdate = 0;
         let frameCount = 0;
 
-        // 让 Canvas 随窗口大小完美自适应
         function resizeCanvas() {
             const rect = canvas.parentNode.getBoundingClientRect();
             canvas.width = rect.width * window.devicePixelRatio;
@@ -412,7 +637,6 @@
         resizeCanvas();
 
         function drawWaveforms() {
-            // 计算渲染帧率 (FPS)
             const now = performance.now();
             frameCount++;
             if (now - lastFpsUpdate >= 1000) {
@@ -426,10 +650,10 @@
             const h = canvas.height / window.devicePixelRatio;
 
             // 1. 刷新网格背景
-            ctx.fillStyle = "#030712"; // 黑色背景
+            ctx.fillStyle = "#030712"; 
             ctx.fillRect(0, 0, w, h);
 
-            ctx.strokeStyle = "#111827"; // 网格线
+            ctx.strokeStyle = "#111827"; 
             ctx.lineWidth = 1;
             
             // 绘制横向背景网格线
@@ -443,10 +667,8 @@
             }
 
             if (displayQueue.length > 1) {
-                // 根据模式选择渲染机制
                 if (drawMode === "stack") {
                     // ------------------ 分屏堆叠模式 ------------------
-                    // 计算出当前被勾选的激活通道数
                     const activeCount = channelActive.filter(v => v).length;
                     
                     if (activeCount > 0) {
@@ -459,28 +681,23 @@
                             const laneTop = laneHeight * laneIndex;
                             const laneBottom = laneTop + laneHeight;
                             
-                            // 在每条泳道边缘画灰色细线隔开
                             ctx.strokeStyle = "#1f2937";
                             ctx.beginPath();
                             ctx.moveTo(0, laneBottom);
                             ctx.lineTo(w, laneBottom);
                             ctx.stroke();
 
-                            // 绘制通道名称标签
                             ctx.fillStyle = CHANNEL_COLORS[ch];
                             ctx.font = "bold 9px monospace";
                             ctx.fillText(`CH ${ch+1}`, 10, laneTop + 14);
 
-                            // 开始描画折线波形
                             ctx.strokeStyle = CHANNEL_COLORS[ch];
                             ctx.lineWidth = 1.5;
                             ctx.beginPath();
 
                             for (let p = 0; p < displayQueue.length; p++) {
                                 const x = (w / PLOT_WINDOW_SIZE) * p;
-                                // 12位ADC数值：0 - 4095
                                 const rawValue = displayQueue[p].channels[ch];
-                                // 标准缩放：反转 Y 轴，映射到各自的泳道里
                                 const normY = 1.0 - (rawValue / 4095.0);
                                 const y = laneTop + 5 + normY * (laneHeight - 10);
 
@@ -507,19 +724,18 @@
                             const x = (w / PLOT_WINDOW_SIZE) * p;
                             const rawValue = displayQueue[p].channels[ch];
                             const normY = 1.0 - (rawValue / 4095.0);
-                            const y = 10 + normY * (h - 20); // 留出一点边距
+                            const y = 10 + normY * (h - 20); 
 
                             if (p === 0) {
                                 ctx.moveTo(x, y);
                             } else {
-                                    ctx.lineTo(x, y);
+                                ctx.lineTo(x, y);
                             }
                         }
                         ctx.stroke();
                     }
                 }
             } else {
-                // 空闲无数据时，画一条流动的横线装点门面
                 ctx.strokeStyle = "#10b981";
                 ctx.lineWidth = 2;
                 ctx.beginPath();
@@ -533,15 +749,13 @@
                 ctx.fillText("等待连接蓝牙设备以订阅并渲染通道信号...", w / 2, h / 2 - 15);
             }
 
-            // 循环调用，达到极限硬件绘制刷新频率
             requestAnimationFrame(drawWaveforms);
         }
 
-        // 启动不阻塞、降频的 Canvas 渲染时钟
         requestAnimationFrame(drawWaveforms);
 
         // ==========================================
-        // 8. 模式与多选按钮响应
+        // 9. 模式与多选按钮响应
         // ==========================================
         const btnModeStack = document.getElementById("btnModeStack");
         const btnModeOverlay = document.getElementById("btnModeOverlay");
@@ -573,93 +787,162 @@
         });
 
         // ==========================================
-        // 9. 数据记录控制与 CSV 高清导出
+        // 10. 高交互采集录制控制 & 永久数据库写入
         // ==========================================
         const btnStartRecord = document.getElementById("btnStartRecord");
         const btnStopRecord = document.getElementById("btnStopRecord");
-        const btnExport = document.getElementById("btnExport");
         const recordCountEl = document.getElementById("recordCount");
         const recordDurationEl = document.getElementById("recordDuration");
+        const recordSizeEl = document.getElementById("recordSize");
+        const recIndicator = document.getElementById("recIndicator");
+        const txtFileName = document.getElementById("txtFileName");
 
         let recordIntervalTimer = null;
 
         btnStartRecord.addEventListener("click", () => {
-            allRecords.length = 0; // 清空旧历史
+            currentRecordingData.length = 0; // 重置本地高速临时内存
             isRecording = true;
             recordingStartTime = Date.now();
             
+            // 展现视觉录像状态
             btnStartRecord.setAttribute("disabled", "true");
             btnStopRecord.removeAttribute("disabled");
-            btnExport.setAttribute("disabled", "true");
-            showToast("正在后台以 50Hz 持续高精准录制...");
+            recIndicator.classList.remove("hidden");
+            txtFileName.setAttribute("disabled", "true"); // 录制中不允许改文件名
 
-            // 定时更新时间及数量面板
+            showToast("🔴 本地高精度连续录制已开启！");
+
+            // 定时更新统计显示
             recordIntervalTimer = setInterval(() => {
                 if (!isRecording) return;
-                recordCountEl.innerText = `${allRecords.length} pts`;
+                const ptsCount = currentRecordingData.length;
+                recordCountEl.innerText = `${ptsCount} pts`;
                 const s = ((Date.now() - recordingStartTime) / 1000).toFixed(1);
                 recordDurationEl.innerText = `${s}s`;
+                
+                // 估算当前体积 (10路ADC带时间戳每点约55字节)
+                const kb = ((ptsCount * 55) / 1024).toFixed(1);
+                recordSizeEl.innerText = `${kb} KB`;
             }, 100);
         });
 
-        btnStopRecord.addEventListener("click", () => {
+        btnStopRecord.addEventListener("click", async () => {
             isRecording = false;
             clearInterval(recordIntervalTimer);
+            
+            // 恢复 UI 状态
             btnStartRecord.removeAttribute("disabled");
             btnStopRecord.setAttribute("disabled", "true");
-            
-            if (allRecords.length > 0) {
-                btnExport.removeAttribute("disabled");
-            }
-            showToast(`录制停止，共采集了 ${allRecords.length} 组连续电压数据！`);
-        });
+            recIndicator.classList.add("hidden");
+            txtFileName.removeAttribute("disabled");
 
-        btnExport.addEventListener("click", () => {
-            if (allRecords.length === 0) return;
+            const finalCount = currentRecordingData.length;
+            const durationSec = ((Date.now() - recordingStartTime) / 1000).toFixed(1);
 
-            showToast("正在拼装 CSV 并对齐微秒时间轴...");
-
-            // 1. 构建 CSV 文件的 Header 头部
-            let csvContent = "Hardware_Timestamp_Microseconds";
-            for (let i = 1; i <= NUM_CHANNELS; i++) {
-                csvContent += `,CH_${i}_ADC_LSB`;
-            }
-            csvContent += "\n";
-
-            // 2. 逐行无损拼接原始采集数据
-            for (let i = 0; i < allRecords.length; i++) {
-                const point = allRecords[i];
-                let row = `${point.time}`;
-                for (let ch = 0; ch < NUM_CHANNELS; ch++) {
-                    row += `,${point.channels[ch]}`;
+            if (finalCount > 0) {
+                showToast("💾 正在将数据存储至本地持久库...");
+                
+                // 取出命名输入，若为空则以日期命名
+                let targetName = txtFileName.value.trim();
+                if (!targetName) {
+                    targetName = "ADC_采集数据";
                 }
-                csvContent += row + "\n";
+                
+                // 无损深拷贝大包至 IndexedDB 本地数据库存储
+                try {
+                    await saveRecordingToLocalDB(
+                        targetName,
+                        durationSec,
+                        finalCount,
+                        [...currentRecordingData]
+                    );
+                    showToast(`✨ 文件 [${targetName}] 已安全写入本地沙盒文件库！`);
+                } catch (e) {
+                    showToast("存储本地数据库失败: " + e.message);
+                }
+            } else {
+                showToast("未录制到有效采样点，已取消保存。");
             }
 
-            // 3. 将字符串拼接打包为数据 Blob 资源，利用 A 标签静默触发系统本地下载
-            try {
-                const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-                const url = URL.createObjectURL(blob);
-                const link = document.createElement("a");
-                
-                // 文件名加上时间戳后缀
-                const datestamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "_");
-                link.setAttribute("href", url);
-                link.setAttribute("download", `ADC_Capture_Data_${datestamp}.csv`);
-                link.style.visibility = 'hidden';
-                
-                document.body.appendChild(link);
-                link.click(); // 触发点击下载
-                document.body.removeChild(link);
-                
-                showToast("CSV 数据成功写入手机/Mac本地存储！");
-            } catch (err) {
-                showToast("导出失败，浏览器沙盒受阻: " + err.message);
-            }
+            // 清空界面提示
+            recordCountEl.innerText = "0 pts";
+            recordDurationEl.innerText = "0.0s";
+            recordSizeEl.innerText = "0 KB";
         });
 
-        // 初始化网页图标
-        lucide.createIcons();
+        // ==========================================
+        // 11. 从 IndexedDB 加载原始数组拼装 CSV 并下载
+        // ==========================================
+        function downloadCSVDirectly(recordId) {
+            if (!db) return;
+            showToast("正在读取数据库并准备拼装 CSV...");
+
+            const transaction = db.transaction([STORE_NAME], "readonly");
+            const store = transaction.objectStore(transaction.objectStoreNames[0]);
+            const request = store.get(recordId);
+
+            request.onsuccess = (event) => {
+                const record = event.target.result;
+                if (!record) {
+                    showToast("未找到对应的录像记录。");
+                    return;
+                }
+
+                // 开始拼装高密 CSV
+                let csvContent = "Hardware_Timestamp_Microseconds";
+                for (let i = 1; i <= NUM_CHANNELS; i++) {
+                    csvContent += `,CH_${i}_ADC_LSB`;
+                }
+                csvContent += "\n";
+
+                // 遍历导出
+                const len = record.data.length;
+                for (let i = 0; i < len; i++) {
+                    const p = record.data[i];
+                    let row = `${p.time}`;
+                    for (let ch = 0; ch < NUM_CHANNELS; ch++) {
+                        row += `,${p.channels[ch]}`;
+                    }
+                    csvContent += row + "\n";
+                }
+
+                // 生成 Blob 虚拟机文件触发系统下载行为
+                try {
+                    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+                    const url = URL.createObjectURL(blob);
+                    const link = document.createElement("a");
+                    
+                    // 用记录的文件名过滤特殊字符作为导出文件名
+                    const cleanedName = record.filename.replace(/[\\/:*?"<>|]/g, "_");
+                    link.setAttribute("href", url);
+                    link.setAttribute("download", `${cleanedName}.csv`);
+                    link.style.visibility = 'hidden';
+                    
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                    
+                    showToast("✅ CSV 文件下载成功，请在默认下载文件夹中查看");
+                } catch (err) {
+                    showToast("文件导出受浏览器沙盒阻碍: " + err.message);
+                }
+            };
+        }
+
+        // ==========================================
+        // 12. 系统初始化入口
+        // ==========================================
+        window.addEventListener("DOMContentLoaded", async () => {
+            // 初始化 IndexedDB 本地数据库
+            try {
+                await initIndexedDB();
+            } catch (err) {
+                showToast("浏览器存储异常，请在隐私设置中允许存储功能");
+            }
+            
+            // 初始化 Lucide 图标
+            lucide.createIcons();
+        });
     </script>
 </body>
 </html>
