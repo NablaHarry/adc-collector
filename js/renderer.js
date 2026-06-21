@@ -6,7 +6,7 @@
 // ============================================================
 
 import { CHANNEL_COLORS, PLOT_WINDOW_SIZE, NUM_CHANNELS, ADC_MAX_VALUE, FPS_UPDATE_INTERVAL_MS } from './config.js';
-import { getDisplayQueue, getDrawMode, getChannelActiveCopy } from './state.js';
+import { getDisplayQueue, getDrawMode, getChannelActive } from './state.js';
 
 let canvas = null;
 let ctx = null;
@@ -15,10 +15,6 @@ let ctx = null;
 let frameCount = 0;
 let lastFpsUpdate = 0;
 let fps = 0;
-
-// 缓存上一次的有效配置，避免每帧都重新分配数组
-let cachedChannelActive = null;
-let cachedDrawMode = null;
 
 /**
  * 初始化渲染器
@@ -90,7 +86,7 @@ function draw() {
 
     const queue = getDisplayQueue();
     const mode = getDrawMode();
-    const active = getChannelActiveCopy();
+    const active = getChannelActive();  // 返回引用，避免每帧拷贝数组
 
     if (queue.length > 1) {
         if (mode === 'stack') {

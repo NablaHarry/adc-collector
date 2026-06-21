@@ -93,6 +93,7 @@ export function getLatestSample() {
 /**
  * 向波形队列追加一个样本，同时如果有录制则追加到录制缓冲区。
  * 队列长度受 PLOT_WINDOW_SIZE 限制。
+ * **不触发事件**——由调用方（parser）在批量解析完成后统一通知。
  * @param {{ time: number, channels: number[] }} sample
  */
 export function pushSample(sample) {
@@ -103,7 +104,13 @@ export function pushSample(sample) {
     if (_isRecording) {
         _recordingData.push(sample);
     }
-    bus.emit(Events.DATA_RECEIVED, sample);
+}
+
+/**
+ * 通知外部有新数据到达（由 parser 在批量解析后调用一次）
+ */
+export function notifyDataReceived() {
+    bus.emit(Events.DATA_RECEIVED);
 }
 
 // ---- 显示模式 ----

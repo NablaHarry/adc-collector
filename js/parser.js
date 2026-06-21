@@ -5,13 +5,14 @@
 // ============================================================
 
 import { SAMPLE_BYTE_SIZE, NUM_CHANNELS } from './config.js';
-import { pushSample } from './state.js';
+import { pushSample, notifyDataReceived } from './state.js';
 
 /** 流缓冲池——解决 BLE 分包/粘包问题 */
 let streamBuffer = new Uint8Array(0);
 
 /**
- * 向解析器喂入新到达的原始字节
+ * 向解析器喂入新到达的原始字节。
+ * 批量解析所有完整样本后统一通知 UI，避免每个样本都触发一次 DOM 更新。
  * @param {Uint8Array} incoming - BLE 通知中收到的原始字节
  */
 export function feed(incoming) {
@@ -21,16 +22,15 @@ export function feed(incoming) {
     combined.set(incoming, streamBuffer.length);
     streamBuffer = combined;
 
-    // 2. 循环解析完整的 24 字节样本
+    // 2. 循环解析完整的 24 字节样本（静默写入，不逐条发事件）
     while (streamBuffer.length >= SAMPLE_BYTE_SIZE) {
         const sample = parseSample(streamBuffer.subarray(0, SAMPLE_BYTE_SIZE));
-
-        // 3. 推进指针，丢弃已解析部分
         streamBuffer = streamBuffer.subarray(SAMPLE_BYTE_SIZE);
-
-        // 4. 写入全局状态（自动触发渲染 & UI 更新事件）
         pushSample(sample);
     }
+
+    // 3. 批量解析完成后，统一通知 UI 层刷新一次
+    notifyDataReceived();
 }
 
 /**
