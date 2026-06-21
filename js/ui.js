@@ -20,6 +20,8 @@ import { exportAsCSV } from './export.js';
 
 // ---- DOM 引用缓存 ----
 let els = {};
+let numericEls = [];          // 预缓存的 10 个数值卡片 DOM 元素
+let dataUpdatePending = false; // rAF 节流标记
 
 /**
  * 初始化所有 UI：生成动态内容、绑定事件、订阅数据更新
@@ -98,6 +100,7 @@ function generateChannelSwitches() {
 function generateNumericCards() {
     const container = els.numericDisplay;
     container.innerHTML = '';
+    numericEls = [];  // 重建缓存
 
     for (let i = 0; i < NUM_CHANNELS; i++) {
         const div = document.createElement('div');
@@ -113,6 +116,8 @@ function generateNumericCards() {
             </div>
         `;
         container.appendChild(div);
+        // 预缓存 value 元素引用，避免热路径上 getElementById
+        numericEls[i] = div.querySelector('.numeric-value');
     }
 }
 
@@ -343,13 +348,20 @@ function subscribeEvents() {
         updateConnectionUI(connected);
     });
 
-    // 数据到达：更新数值卡片
+    // 数据到达：更新数值卡片（通过 rAF 节流，不阻塞 BLE 回调）
     bus.on(Events.DATA_RECEIVED, () => {
-        const sample = getLatestSample();
-        if (!sample) return;
-        for (let i = 0; i < NUM_CHANNELS; i++) {
-            const el = document.getElementById(`val-ch-${i}`);
-            if (el) el.textContent = sample.channels[i];
+        if (!dataUpdatePending) {
+            dataUpdatePending = true;
+            requestAnimationFrame(() => {
+                dataUpdatePending = false;
+                const sample = getLatestSample();
+                if (!sample || numericEls.length === 0) return;
+                for (let i = 0; i < NUM_CHANNELS; i++) {
+                    if (numericEls[i]) {
+                        numericEls[i].textContent = sample.channels[i];
+                    }
+                }
+            });
         }
     });
 
