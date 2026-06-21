@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>10通道高精度无线数据采集控制台</title>
+    <!-- 引入 Tailwind CSS 进行极速美化 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Lucide 图标库 -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        /* 针对低延迟实时渲染优化的样式 */
+        canvas {
+            image-rendering: -moz-crisp-edges;
+            image-rendering: -webkit-crisp-edges;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+        }
+        /* 自定义滚动条美化 */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #111827;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #374151;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #4b5563;
+        }
+    </style>
+</head>
+<body class="bg-gray-950 text-gray-100 min-h-screen flex flex-col font-sans selection:bg-emerald-500 selection:text-black">
+
+    <!-- 顶部状态栏 -->
+    <header class="border-b border-gray-800 bg-gray-900/80 backdrop-blur sticky top-0 z-50 px-4 py-3 flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+            <div class="p-2 bg-emerald-500/10 text-emerald-400 rounded-lg">
+                <i data-lucide="cpu" class="w-6 h-6 animate-pulse"></i>
+            </div>
+            <div>
+                <h1 class="font-bold text-lg leading-tight tracking-wider bg-gradient-to-r from-emerald-400 to-cyan-400 bg-clip-text text-transparent">
+                    10-CH ADC COLLECTOR
+                </h1>
+                <p class="text-xs text-gray-400">低功耗蓝牙 (BLE) 高速流式传输系统</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-4">
+            <!-- 蓝牙状态指示器 -->
+            <div class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-gray-950 border border-gray-800 text-xs">
+                <span id="connectionDot" class="w-2.5 h-2.5 rounded-full bg-red-500"></span>
+                <span id="connectionText" class="text-gray-400 font-mono">蓝牙未连接</span>
+            </div>
+
+            <!-- 连接/断开按钮 -->
+            <button id="btnConnect" class="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-black font-semibold rounded-lg transition-all shadow-lg shadow-emerald-950/20 active:scale-95">
+                <i data-lucide="bluetooth" class="w-4 h-4"></i>
+                <span>扫描设备</span>
+            </button>
+            <button id="btnDisconnect" class="hidden flex items-center gap-2 px-4 py-2 bg-red-600/20 hover:bg-red-600/30 border border-red-500/30 text-red-400 font-semibold rounded-lg transition-all active:scale-95">
+                <i data-lucide="power" class="w-4 h-4"></i>
+                <span>断开</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- 主体内容 -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-4 grid grid-cols-1 lg:grid-cols-4 gap-6">
+        
+        <!-- 左侧：控制仪表盘 -->
+        <section class="lg:col-span-1 flex flex-col gap-6">
+            
+            <!-- 数据记录控制面板 -->
+            <div class="bg-gray-900 border border-gray-800 rounded-xl p-5 flex flex-col gap-4 shadow-xl">
+                <h2 class="text-sm font-semibold tracking-wider text-gray-400 flex items-center gap-2 uppercase">
+                    <i data-lucide="save" class="w-4 h-4"></i>数据采集与记录
+                </h2>
+                
+                <div class="grid grid-cols-2 gap-3">
+                    <button id="btnStartRecord" disabled class="flex flex-col items-center justify-center p-3 rounded-lg bg-gray-950 hover:bg-emerald-500/10 border border-gray-800 hover:border-emerald-500/30 text-gray-500 hover:text-emerald-400 transition-all disabled:opacity-40 disabled:pointer-events-none gap-1">
+                        <i data-lucide="play-circle" class="w-6 h-6"></i>
+                        <span class="text-xs font-semibold">开始记录</span>
+                    </button>
+                    <button id="btnStopRecord" disabled class="flex flex-col items-center justify-center p-3 rounded-lg bg-gray-950 hover:bg-red-500/10 border border-gray-800 hover:border-red-500/30 text-gray-500 hover:text-red-400 transition-all disabled:opacity-40 disabled:pointer-events-none gap-1">
+                        <i data-lucide="stop-circle" class="w-6 h-6"></i>
+                        <span class="text-xs font-semibold">停止记录</span>
+                    </button>
+                </div>
+
+                <div class="bg-gray-950 border border-gray-850 rounded-lg p-3 flex flex-col gap-2 font-mono text-xs">
+                    <div class="flex justify-between">
+                        <span class="text-gray-500">已记样本数:</span>
+                        <span id="recordCount" class="text-white font-bold">0 pts</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-gray-500">记录总时长:</span>
+                        <span id="recordDuration" class="text-white font-bold">0.0s</span>
+                    </div>
+                </div>
+
+                <button id="btnExport" disabled class="w-full flex items-center justify-center gap-2 py-2.5 bg-gray-800 hover:bg-gray-700 text-white font-semibold rounded-lg transition-all disabled:opacity-40 disabled:pointer-events-none">
+                    <i data-lucide="download" class="w-4 h-4"></i>
+                    <span>导出 CSV 数据文件</span>
+                </button>
+            </div>
+
+            <!-- 显示控制 -->
+            <div class="bg-gray-900 border border-gray-800 rounded-xl p-5 flex flex-col gap-4 shadow-xl flex-1">
+                <div class="flex justify-between items-center">
+                    <h2 class="text-sm font-semibold tracking-wider text-gray-400 flex items-center gap-2 uppercase">
+                        <i data-lucide="sliders" class="w-4 h-4"></i>通道控制
+                    </h2>
+                    <!-- 全选/全不选 -->
+                    <div class="flex gap-2">
+                        <button id="btnSelectAll" class="text-[10px] text-emerald-400 hover:underline">全选</button>
+                        <span class="text-gray-700 text-[10px]">|</span>
+                        <button id="btnDeselectAll" class="text-[10px] text-gray-400 hover:underline">全清</button>
+                    </div>
+                </div>
+
+                <!-- 模式切换 -->
+                <div class="grid grid-cols-2 gap-2 p-1 bg-gray-950 rounded-lg border border-gray-850">
+                    <button id="btnModeStack" class="py-1 text-xs font-medium rounded bg-gray-800 text-emerald-400">分屏堆叠</button>
+                    <button id="btnModeOverlay" class="py-1 text-xs font-medium rounded text-gray-400 hover:text-white">同屏合并</button>
+                </div>
+
+                <!-- 10通道多选开关 -->
+                <div id="channelSwitches" class="flex flex-col gap-2 overflow-y-auto max-h-[300px] pr-1">
+                    <!-- 通道开关会被JS动态生成 -->
+                </div>
+            </div>
+        </section>
+
+        <!-- 右侧：波形区与数值 -->
+        <section class="lg:col-span-3 flex flex-col gap-6">
+            
+            <!-- 示波器 Canvas 容器 -->
+            <div class="bg-gray-900 border border-gray-800 rounded-xl p-4 shadow-xl flex flex-col gap-3">
+                <div class="flex items-center justify-between text-xs text-gray-400 font-mono">
+                    <span class="flex items-center gap-1"><i data-lucide="activity" class="w-3.5 h-3.5 text-emerald-400"></i> 实时波形示波器 (50Hz 刷新)</span>
+                    <span id="fpsCounter" class="text-gray-500">渲染帧率: 0 FPS</span>
+                </div>
+                
+                <!-- Canvas 波形画布 -->
+                <div class="relative bg-gray-950 rounded-lg border border-gray-850 overflow-hidden min-h-[400px] flex-1">
+                    <canvas id="waveformCanvas" class="absolute inset-0 w-full h-full"></canvas>
+                </div>
+
+                <div class="flex justify-between items-center text-[10px] text-gray-500 font-mono px-1">
+                    <span>滚动跨度: ~10秒 (500点)</span>
+                    <span>双缓冲：无缝连续不丢包模式</span>
+                </div>
+            </div>
+
+            <!-- 下方：数值实时显示 -->
+            <div class="bg-gray-900 border border-gray-800 rounded-xl p-5 shadow-xl">
+                <h2 class="text-sm font-semibold tracking-wider text-gray-400 flex items-center gap-2 uppercase mb-4">
+                    <i data-lucide="table" class="w-4 h-4"></i>通道实时采集数值
+                </h2>
+                <div id="numericDisplay" class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                    <!-- 通道数值卡片会被JS动态生成 -->
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 全局轻量通知组件 -->
+    <div id="toast" class="fixed bottom-6 right-6 transform translate-y-20 opacity-0 bg-gray-900 border border-emerald-500/30 text-emerald-400 px-4 py-3 rounded-lg shadow-2xl transition-all duration-300 z-[100] flex items-center gap-2">
+        <i data-lucide="bell" class="w-4 h-4"></i>
+        <span id="toastMsg" class="text-xs font-semibold">通知内容</span>
+    </div>
+
+    <!-- 逻辑核心脚本 -->
+    <script>
+        // ==========================================
+        // 1. 全局常数配置 (与 ESP32 的 app_config.h 严格一致)
+        // ==========================================
+        const BLE_SERVICE_UUID = "4fafc201-1fb5-459e-8fcc-c5c9c331914b";
+        const BLE_CHARACTERISTIC_UUID = "beb5483e-36e1-4688-b7f5-ea07361b26a8";
+        const SAMPLES_PER_PACKET = 5; // 单个蓝牙大包包含 5 次采集点
+        const NUM_CHANNELS = 10;
+        const PLOT_WINDOW_SIZE = 500; // 图表显示的历史点数 (50Hz下约等于10秒滚动)
+
+        // 通道颜色方案，霓虹发光色系
+        const CHANNEL_COLORS = [
+            "#34d399", "#38bdf8", "#fbbf24", "#f43f5e", "#a855f7",
+            "#22d3ee", "#f472b6", "#fb7185", "#fb923c", "#c084fc"
+        ];
+
+        // ==========================================
+        // 2. 系统核心状态变量
+        // ==========================================
+        let bleDevice = null;
+        let bleCharacteristic = null;
+        let isConnected = false;
+        
+        // 核心缓冲区数据结构（经典解耦设计：只管接收）
+        const allRecords = []; // 存入手机内存的绝对保真完整数组
+        let isRecording = false;
+        let recordingStartTime = 0;
+
+        // 环形图表显示队列（用于 Canvas 刷新显示最新的 500 个点）
+        const displayQueue = [];
+
+        // UI 状态
+        const channelActive = Array(NUM_CHANNELS).fill(true); // 通道是否启用绘制
+        let drawMode = "stack"; // "stack" (分屏堆叠) 或 "overlay" (同屏合并)
+
+        // ==========================================
+        // 3. UI 界面动态生成与初始化
+        // ==========================================
+        const channelSwitchesContainer = document.getElementById("channelSwitches");
+        const numericDisplayContainer = document.getElementById("numericDisplay");
+
+        // 动态生成 10 个通道的开关和数值卡片
+        for (let i = 0; i < NUM_CHANNELS; i++) {
+            // 开关
+            const switchEl = document.createElement("div");
+            switchEl.className = "flex items-center justify-between p-2 rounded-lg bg-gray-950 border border-gray-850 hover:border-gray-800 transition-all text-xs";
+            switchEl.innerHTML = `
+                <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full" style="background-color: ${CHANNEL_COLORS[i]}"></span>
+                    <span class="font-mono text-gray-300 font-medium">CH ${i+1}</span>
+                </div>
+                <input type="checkbox" id="chk-ch-${i}" checked class="w-4 h-4 rounded text-emerald-500 focus:ring-0 cursor-pointer bg-gray-900 border-gray-800">
+            `;
+            channelSwitchesContainer.appendChild(switchEl);
+
+            // 监听开关切换
+            document.getElementById(`chk-ch-${i}`).addEventListener("change", (e) => {
+                channelActive[i] = e.target.checked;
+            });
+
+            // 数值卡片
+            const cardEl = document.createElement("div");
+            cardEl.className = "p-3 rounded-lg bg-gray-950 border border-gray-850 flex flex-col justify-between font-mono";
+            cardEl.innerHTML = `
+                <div class="flex items-center justify-between text-[10px] text-gray-500">
+                    <span>CH ${i+1}</span>
+                    <span class="w-1.5 h-1.5 rounded-full" style="background-color: ${CHANNEL_COLORS[i]}"></span>
+                </div>
+                <div class="text-right mt-1">
+                    <span id="val-ch-${i}" class="text-lg font-bold text-gray-300">0</span>
+                    <span class="text-[9px] text-gray-600 block">LSB</span>
+                </div>
+            `;
+            numericDisplayContainer.appendChild(cardEl);
+        }
+
+        // ==========================================
+        // 4. 通用辅助功能 (Toast 通知)
+        // ==========================================
+        function showToast(msg) {
+            const toast = document.getElementById("toast");
+            const toastMsg = document.getElementById("toastMsg");
+            toastMsg.innerText = msg;
+            toast.className = toast.className.replace("translate-y-20 opacity-0", "translate-y-0 opacity-100");
+            setTimeout(() => {
+                toast.className = toast.className.replace("translate-y-0 opacity-100", "translate-y-20 opacity-0");
+            }, 3000);
+        }
+
+        // ==========================================
+        // 5. 网页蓝牙 (Web Bluetooth) 数据解析与订阅
+        // ==========================================
+        const btnConnect = document.getElementById("btnConnect");
+        const btnDisconnect = document.getElementById("btnDisconnect");
+
+        btnConnect.addEventListener("click", async () => {
+            try {
+                showToast("正在寻找蓝牙信号...");
+                
+                // 1. 请求蓝牙设备权限，匹配广播名称
+                bleDevice = await navigator.bluetooth.requestDevice({
+                    filters: [{ name: "ADC-DataLogger" }],
+                    optionalServices: [BLE_SERVICE_UUID]
+                });
+
+                showToast("正在建立 GATT 连接...");
+                const server = await bleDevice.gatt.connect();
+
+                showToast("连接核心测量通道...");
+                const service = await server.getPrimaryService(BLE_SERVICE_UUID);
+                bleCharacteristic = await service.getCharacteristic(BLE_CHARACTERISTIC_UUID);
+
+                // 2. 注册特征值通知
+                await bleCharacteristic.startNotifications();
+                bleCharacteristic.addEventListener("characteristicvaluechanged", handleBLEDataReceived);
+
+                // 3. 更新界面状态
+                setConnectionState(true);
+                showToast("数据双向链路打通，开始同步采集！");
+
+                // 监听意外断开连接
+                bleDevice.addEventListener('gattserverdisconnected', onDeviceDisconnected);
+
+            } catch (error) {
+                console.error("蓝牙连接失败:", error);
+                showToast("连接失败: " + error.message);
+            }
+        });
+
+        btnDisconnect.addEventListener("click", () => {
+            if (bleDevice && bleDevice.gatt.connected) {
+                bleDevice.gatt.disconnect();
+            }
+        });
+
+        function onDeviceDisconnected() {
+            setConnectionState(false);
+            showToast("蓝牙已断开！");
+        }
+
+        function setConnectionState(connected) {
+            isConnected = connected;
+            const dot = document.getElementById("connectionDot");
+            const text = document.getElementById("connectionText");
+            
+            if (connected) {
+                dot.className = "w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse";
+                text.innerText = "已接入采集器";
+                btnConnect.classList.add("hidden");
+                btnDisconnect.classList.remove("hidden");
+                document.getElementById("btnStartRecord").removeAttribute("disabled");
+            } else {
+                dot.className = "w-2.5 h-2.5 rounded-full bg-red-500";
+                text.innerText = "蓝牙未连接";
+                btnConnect.classList.remove("hidden");
+                btnDisconnect.classList.add("hidden");
+                
+                document.getElementById("btnStartRecord").setAttribute("disabled", "true");
+                document.getElementById("btnStopRecord").setAttribute("disabled", "true");
+                isRecording = false;
+            }
+        }
+
+        // ==========================================
+        // 6. 核心数据解析算法 (24字节/采样 * 5 = 120字节大包)
+        // ==========================================
+        function handleBLEDataReceived(event) {
+            const view = event.target.value; // 这是一块 120 字节的数据视图 (DataView)
+            
+            if (view.byteLength !== 120) {
+                console.warn(`收到非法包大小：${view.byteLength} 字节`);
+                return;
+            }
+
+            // 循环拆包 5 个采样点 (每个 24 字节)
+            for (let s = 0; s < SAMPLES_PER_PACKET; s++) {
+                const sampleOffset = s * 24;
+                
+                // 1. 读取 4 字节微秒硬件时间戳 (小端模式)
+                const timestampUs = view.getUint32(sampleOffset, true);
+                
+                // 2. 读取 10 个通道的 2 字节 ADC 数据 (小端模式)
+                const channels = [];
+                for (let ch = 0; ch < NUM_CHANNELS; ch++) {
+                    const chOffset = sampleOffset + 4 + (ch * 2);
+                    const adcValue = view.getUint16(chOffset, true);
+                    channels.push(adcValue);
+                }
+
+                // --- 生产者逻辑：极其快速地塞入本地大数组与滚动数组 ---
+                const dataPoint = {
+                    time: timestampUs,
+                    channels: channels
+                };
+
+                // 用于波形渲染的环形数据 (维护最近 500 点)
+                displayQueue.push(dataPoint);
+                if (displayQueue.length > PLOT_WINDOW_SIZE) {
+                    displayQueue.shift();
+                }
+
+                // 只有在点下“开始记录”按钮时，才写入绝对保真的导出数据库
+                if (isRecording) {
+                    allRecords.push(dataPoint);
+                }
+            }
+
+            // 更新实时数值看板 (直接取最底层最新第 4 个样本刷新，视觉不抖动)
+            const latestData = displayQueue[displayQueue.length - 1];
+            if (latestData) {
+                for (let i = 0; i < NUM_CHANNELS; i++) {
+                    document.getElementById(`val-ch-${i}`).innerText = latestData.channels[i];
+                }
+            }
+        }
+
+        // ==========================================
+        // 7. 高性能 Canvas 波形绘图引擎 (解耦渲染)
+        // ==========================================
+        const canvas = document.getElementById("waveformCanvas");
+        const ctx = canvas.getContext("2d", { alpha: false }); // 禁用透明层可以极大提升硬件加速画图速率
+
+        let fps = 0;
+        let lastFpsUpdate = 0;
+        let frameCount = 0;
+
+        // 让 Canvas 随窗口大小完美自适应
+        function resizeCanvas() {
+            const rect = canvas.parentNode.getBoundingClientRect();
+            canvas.width = rect.width * window.devicePixelRatio;
+            canvas.height = rect.height * window.devicePixelRatio;
+            ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+        }
+        window.addEventListener("resize", resizeCanvas);
+        resizeCanvas();
+
+        function drawWaveforms() {
+            // 计算渲染帧率 (FPS)
+            const now = performance.now();
+            frameCount++;
+            if (now - lastFpsUpdate >= 1000) {
+                fps = frameCount;
+                frameCount = 0;
+                lastFpsUpdate = now;
+                document.getElementById("fpsCounter").innerText = `渲染帧率: ${fps} FPS`;
+            }
+
+            const w = canvas.width / window.devicePixelRatio;
+            const h = canvas.height / window.devicePixelRatio;
+
+            // 1. 刷新网格背景
+            ctx.fillStyle = "#030712"; // 黑色背景
+            ctx.fillRect(0, 0, w, h);
+
+            ctx.strokeStyle = "#111827"; // 网格线
+            ctx.lineWidth = 1;
+            
+            // 绘制横向背景网格线
+            const gridLines = 10;
+            for (let i = 1; i < gridLines; i++) {
+                const y = (h / gridLines) * i;
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(w, y);
+                ctx.stroke();
+            }
+
+            if (displayQueue.length > 1) {
+                // 根据模式选择渲染机制
+                if (drawMode === "stack") {
+                    // ------------------ 分屏堆叠模式 ------------------
+                    // 计算出当前被勾选的激活通道数
+                    const activeCount = channelActive.filter(v => v).length;
+                    
+                    if (activeCount > 0) {
+                        const laneHeight = h / activeCount;
+                        let laneIndex = 0;
+
+                        for (let ch = 0; ch < NUM_CHANNELS; ch++) {
+                            if (!channelActive[ch]) continue;
+
+                            const laneTop = laneHeight * laneIndex;
+                            const laneBottom = laneTop + laneHeight;
+                            
+                            // 在每条泳道边缘画灰色细线隔开
+                            ctx.strokeStyle = "#1f2937";
+                            ctx.beginPath();
+                            ctx.moveTo(0, laneBottom);
+                            ctx.lineTo(w, laneBottom);
+                            ctx.stroke();
+
+                            // 绘制通道名称标签
+                            ctx.fillStyle = CHANNEL_COLORS[ch];
+                            ctx.font = "bold 9px monospace";
+                            ctx.fillText(`CH ${ch+1}`, 10, laneTop + 14);
+
+                            // 开始描画折线波形
+                            ctx.strokeStyle = CHANNEL_COLORS[ch];
+                            ctx.lineWidth = 1.5;
+                            ctx.beginPath();
+
+                            for (let p = 0; p < displayQueue.length; p++) {
+                                const x = (w / PLOT_WINDOW_SIZE) * p;
+                                // 12位ADC数值：0 - 4095
+                                const rawValue = displayQueue[p].channels[ch];
+                                // 标准缩放：反转 Y 轴，映射到各自的泳道里
+                                const normY = 1.0 - (rawValue / 4095.0);
+                                const y = laneTop + 5 + normY * (laneHeight - 10);
+
+                                if (p === 0) {
+                                    ctx.moveTo(x, y);
+                                } else {
+                                    ctx.lineTo(x, y);
+                                }
+                            }
+                            ctx.stroke();
+                            laneIndex++;
+                        }
+                    }
+                } else {
+                    // ------------------ 同屏合并模式 ------------------
+                    for (let ch = 0; ch < NUM_CHANNELS; ch++) {
+                        if (!channelActive[ch]) continue;
+
+                        ctx.strokeStyle = CHANNEL_COLORS[ch];
+                        ctx.lineWidth = 1.5;
+                        ctx.beginPath();
+
+                        for (let p = 0; p < displayQueue.length; p++) {
+                            const x = (w / PLOT_WINDOW_SIZE) * p;
+                            const rawValue = displayQueue[p].channels[ch];
+                            const normY = 1.0 - (rawValue / 4095.0);
+                            const y = 10 + normY * (h - 20); // 留出一点边距
+
+                            if (p === 0) {
+                                ctx.moveTo(x, y);
+                            } else {
+                                    ctx.lineTo(x, y);
+                            }
+                        }
+                        ctx.stroke();
+                    }
+                }
+            } else {
+                // 空闲无数据时，画一条流动的横线装点门面
+                ctx.strokeStyle = "#10b981";
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(0, h/2);
+                ctx.lineTo(w, h/2);
+                ctx.stroke();
+                
+                ctx.fillStyle = "#9ca3af";
+                ctx.font = "12px sans-serif";
+                ctx.textAlign = "center";
+                ctx.fillText("等待连接蓝牙设备以订阅并渲染通道信号...", w / 2, h / 2 - 15);
+            }
+
+            // 循环调用，达到极限硬件绘制刷新频率
+            requestAnimationFrame(drawWaveforms);
+        }
+
+        // 启动不阻塞、降频的 Canvas 渲染时钟
+        requestAnimationFrame(drawWaveforms);
+
+        // ==========================================
+        // 8. 模式与多选按钮响应
+        // ==========================================
+        const btnModeStack = document.getElementById("btnModeStack");
+        const btnModeOverlay = document.getElementById("btnModeOverlay");
+
+        btnModeStack.addEventListener("click", () => {
+            drawMode = "stack";
+            btnModeStack.className = "py-1 text-xs font-medium rounded bg-gray-800 text-emerald-400";
+            btnModeOverlay.className = "py-1 text-xs font-medium rounded text-gray-400 hover:text-white";
+        });
+
+        btnModeOverlay.addEventListener("click", () => {
+            drawMode = "overlay";
+            btnModeOverlay.className = "py-1 text-xs font-medium rounded bg-gray-800 text-emerald-400";
+            btnModeStack.className = "py-1 text-xs font-medium rounded text-gray-400 hover:text-white";
+        });
+
+        document.getElementById("btnSelectAll").addEventListener("click", () => {
+            for (let i = 0; i < NUM_CHANNELS; i++) {
+                channelActive[i] = true;
+                document.getElementById(`chk-ch-${i}`).checked = true;
+            }
+        });
+
+        document.getElementById("btnDeselectAll").addEventListener("click", () => {
+            for (let i = 0; i < NUM_CHANNELS; i++) {
+                channelActive[i] = false;
+                document.getElementById(`chk-ch-${i}`).checked = false;
+            }
+        });
+
+        // ==========================================
+        // 9. 数据记录控制与 CSV 高清导出
+        // ==========================================
+        const btnStartRecord = document.getElementById("btnStartRecord");
+        const btnStopRecord = document.getElementById("btnStopRecord");
+        const btnExport = document.getElementById("btnExport");
+        const recordCountEl = document.getElementById("recordCount");
+        const recordDurationEl = document.getElementById("recordDuration");
+
+        let recordIntervalTimer = null;
+
+        btnStartRecord.addEventListener("click", () => {
+            allRecords.length = 0; // 清空旧历史
+            isRecording = true;
+            recordingStartTime = Date.now();
+            
+            btnStartRecord.setAttribute("disabled", "true");
+            btnStopRecord.removeAttribute("disabled");
+            btnExport.setAttribute("disabled", "true");
+            showToast("正在后台以 50Hz 持续高精准录制...");
+
+            // 定时更新时间及数量面板
+            recordIntervalTimer = setInterval(() => {
+                if (!isRecording) return;
+                recordCountEl.innerText = `${allRecords.length} pts`;
+                const s = ((Date.now() - recordingStartTime) / 1000).toFixed(1);
+                recordDurationEl.innerText = `${s}s`;
+            }, 100);
+        });
+
+        btnStopRecord.addEventListener("click", () => {
+            isRecording = false;
+            clearInterval(recordIntervalTimer);
+            btnStartRecord.removeAttribute("disabled");
+            btnStopRecord.setAttribute("disabled", "true");
+            
+            if (allRecords.length > 0) {
+                btnExport.removeAttribute("disabled");
+            }
+            showToast(`录制停止，共采集了 ${allRecords.length} 组连续电压数据！`);
+        });
+
+        btnExport.addEventListener("click", () => {
+            if (allRecords.length === 0) return;
+
+            showToast("正在拼装 CSV 并对齐微秒时间轴...");
+
+            // 1. 构建 CSV 文件的 Header 头部
+            let csvContent = "Hardware_Timestamp_Microseconds";
+            for (let i = 1; i <= NUM_CHANNELS; i++) {
+                csvContent += `,CH_${i}_ADC_LSB`;
+            }
+            csvContent += "\n";
+
+            // 2. 逐行无损拼接原始采集数据
+            for (let i = 0; i < allRecords.length; i++) {
+                const point = allRecords[i];
+                let row = `${point.time}`;
+                for (let ch = 0; ch < NUM_CHANNELS; ch++) {
+                    row += `,${point.channels[ch]}`;
+                }
+                csvContent += row + "\n";
+            }
+
+            // 3. 将字符串拼接打包为数据 Blob 资源，利用 A 标签静默触发系统本地下载
+            try {
+                const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement("a");
+                
+                // 文件名加上时间戳后缀
+                const datestamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "_");
+                link.setAttribute("href", url);
+                link.setAttribute("download", `ADC_Capture_Data_${datestamp}.csv`);
+                link.style.visibility = 'hidden';
+                
+                document.body.appendChild(link);
+                link.click(); // 触发点击下载
+                document.body.removeChild(link);
+                
+                showToast("CSV 数据成功写入手机/Mac本地存储！");
+            } catch (err) {
+                showToast("导出失败，浏览器沙盒受阻: " + err.message);
+            }
+        });
+
+        // 初始化网页图标
+        lucide.createIcons();
+    </script>
+</body>
+</html>
