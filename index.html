@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>10通道高精度无线数据采集控制台</title>
+
+    <!-- 样式表 -->
+    <link rel="stylesheet" href="css/style.css">
+
+    <!-- Lucide 图标库 -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body>
+
+    <!-- ========== 顶部状态栏 ========== -->
+    <header class="topbar">
+        <div class="topbar-left">
+            <div class="logo-icon">
+                <i data-lucide="cpu"></i>
+            </div>
+            <div class="logo-text">
+                <h1 class="app-title">10-CH ADC COLLECTOR</h1>
+                <p class="app-subtitle">低功耗蓝牙 (BLE) 高速流式传输系统</p>
+            </div>
+        </div>
+
+        <div class="topbar-right">
+            <!-- 蓝牙状态指示器 -->
+            <div class="ble-status">
+                <span id="connectionDot" class="status-dot status-dot--disconnected"></span>
+                <span id="connectionText" class="status-text">蓝牙未连接</span>
+            </div>
+
+            <!-- 连接按钮 -->
+            <button id="btnConnect" class="btn btn--primary">
+                <i data-lucide="bluetooth"></i>
+                <span>扫描设备</span>
+            </button>
+            <button id="btnDisconnect" class="btn btn--danger hidden">
+                <i data-lucide="power"></i>
+                <span>断开</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- ========== 主体内容 ========== -->
+    <main class="main-grid">
+
+        <!-- 左侧：控制仪表盘 -->
+        <aside class="sidebar">
+
+            <!-- 数据记录控制面板 -->
+            <section class="card">
+                <div class="card-header">
+                    <h2 class="card-title">
+                        <i data-lucide="disc"></i> 数据采集控制
+                    </h2>
+                    <div id="recIndicator" class="rec-badge hidden">
+                        <span class="rec-dot"></span>
+                        <span>REC</span>
+                    </div>
+                </div>
+
+                <div class="field">
+                    <label class="field-label">配置当前录制文件名</label>
+                    <input id="txtFileName" type="text" value="ADC_采集数据" class="input">
+                    <span class="field-hint">
+                        <i data-lucide="info"></i>
+                        提示：文件将永久保存在下方本地库中
+                    </span>
+                </div>
+
+                <div class="btn-row">
+                    <button id="btnStartRecord" disabled class="btn-record btn-record--start">
+                        <i data-lucide="circle-play"></i>
+                        <span>开始录制</span>
+                    </button>
+                    <button id="btnStopRecord" disabled class="btn-record btn-record--stop">
+                        <i data-lucide="circle-stop"></i>
+                        <span>停止录制</span>
+                    </button>
+                </div>
+
+                <div class="stats-box">
+                    <div class="stats-row">
+                        <span>已记样本数:</span>
+                        <span id="recordCount">0 pts</span>
+                    </div>
+                    <div class="stats-row">
+                        <span>记录总时长:</span>
+                        <span id="recordDuration">0.0s</span>
+                    </div>
+                    <div class="stats-row">
+                        <span>估算文件大小:</span>
+                        <span id="recordSize">0 KB</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 通道控制 -->
+            <section class="card">
+                <div class="card-header">
+                    <h2 class="card-title">
+                        <i data-lucide="sliders"></i> 通道控制
+                    </h2>
+                    <div class="card-header-actions">
+                        <button id="btnSelectAll" class="link-btn">全选</button>
+                        <span class="link-sep">|</span>
+                        <button id="btnDeselectAll" class="link-btn link-btn--muted">全清</button>
+                    </div>
+                </div>
+
+                <div class="mode-switch">
+                    <button id="btnModeStack" class="mode-btn mode-btn--active">分屏堆叠</button>
+                    <button id="btnModeOverlay" class="mode-btn">同屏合并</button>
+                </div>
+
+                <div id="channelSwitches" class="channel-list">
+                    <!-- JS 动态生成 -->
+                </div>
+            </section>
+        </aside>
+
+        <!-- 右侧：波形 + 数值 + 文件库 -->
+        <section class="main-content">
+
+            <!-- 示波器 -->
+            <div class="card">
+                <div class="card-header card-header--osc">
+                    <span>
+                        <i data-lucide="activity" class="icon-accent"></i>
+                        实时波形示波器 (50Hz 刷新)
+                    </span>
+                    <span id="fpsCounter" class="fps-label">渲染帧率: 0 FPS</span>
+                </div>
+
+                <div class="canvas-container">
+                    <canvas id="waveformCanvas"></canvas>
+                </div>
+
+                <div class="card-footer-meta">
+                    <span>滚动跨度: ~10秒 (500点)</span>
+                    <span>双缓冲流：无缝解析防丢包</span>
+                </div>
+            </div>
+
+            <!-- 通道实时数值 -->
+            <div class="card">
+                <h2 class="card-title card-title--mb">
+                    <i data-lucide="table-properties"></i> 通道实时数值
+                </h2>
+                <div id="numericDisplay" class="numeric-grid">
+                    <!-- JS 动态生成 -->
+                </div>
+            </div>
+
+            <!-- 本地文件库 -->
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title">
+                        <i data-lucide="folder-heart" class="icon-accent"></i>
+                        本地文件库 (永久保存在手机沙盒)
+                    </h2>
+                    <span class="storage-status">存储正常</span>
+                </div>
+
+                <div class="table-container">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>录制文件名</th>
+                                <th>录制日期</th>
+                                <th>时长/样本数</th>
+                                <th class="text-right">文件大小</th>
+                                <th class="text-center">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="fileLibraryList">
+                            <!-- JS 动态生成 -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- ========== 确认删除弹窗 ========== -->
+    <div id="modalConfirm" class="modal hidden">
+        <div class="modal-card">
+            <div class="modal-header">
+                <i data-lucide="triangle-alert" class="modal-icon"></i>
+                <h3>确认删除该录制文件？</h3>
+            </div>
+            <p class="modal-text">此操作将永久删除保存在手机本地沙盒中的数据包，且不可找回。</p>
+            <div class="modal-actions">
+                <button id="btnModalCancel" class="btn btn--secondary">取消</button>
+                <button id="btnModalConfirm" class="btn btn--dangerous">确认永久删除</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== Toast 通知 ========== -->
+    <div id="toast" class="toast">
+        <i data-lucide="bell"></i>
+        <span id="toastMsg">通知内容</span>
+    </div>
+
+    <!-- ========== 应用入口 ========== -->
+    <script type="module" src="js/app.js"></script>
+</body>
+</html>
